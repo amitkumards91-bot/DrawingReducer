@@ -1,0 +1,46 @@
+name: Build Windows exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install libraries
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Build DrawingReducer.exe
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name DrawingReducer reduce_app.py
+
+      - name: Make the download zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item dist/DrawingReducer.exe release/
+          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md release/
+          Compress-Archive -Path release/* -DestinationPath DrawingReducer-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DrawingReducer-windows
+          path: DrawingReducer-windows.zip
+
+      - name: Attach to the Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: DrawingReducer-windows.zip
